@@ -23,8 +23,26 @@ static class ThemePlanner
         var first = last;
         while (first > 0 && all[first - 1].Dark == dark)
             first--;
+        var since = first > 0 ? all[first].At : RunStart(today.AddDays(-4), all[0].At, dark, s, zone);
         var next = all.Skip(last + 1).FirstOrDefault(t => t.Dark != dark);
-        return new ThemePeriod(dark, all[first].At, next == default ? null : next.At);
+        return new ThemePeriod(dark, since, next == default ? null : next.At);
+    }
+
+    /// <summary>
+    /// The run of same-theme days reaches back past the window (polar night or midnight sun): find where it began,
+    /// so the start doesn't slide every midnight and re-apply the theme over a manual switch.
+    /// </summary>
+    static DateTime RunStart(DateOnly day, DateTime start, bool dark, ThemeSwitchSettings s, TimeZoneInfo zone)
+    {
+        for (var i = 0; i < 200; i++, day = day.AddDays(-1))   // polar night lasts at most about six months
+        {
+            foreach (var t in Transitions(day, s, zone).OrderByDescending(t => t.At))
+            {
+                if (t.Dark != dark) return start;
+                start = t.At;
+            }
+        }
+        return DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc);   // never changes (at a pole): a fixed start
     }
 
     /// <summary>The day's switches in UTC: to light, then to dark (or one at midnight when the sun stays up or down).</summary>

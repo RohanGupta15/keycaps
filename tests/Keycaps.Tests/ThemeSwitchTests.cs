@@ -109,6 +109,19 @@ public class ThemePlannerTests
     }
 
     [Fact]
+    public void Polar_night_start_does_not_move_at_midnight()
+    {
+        // Chokurdakh (70.6° N): no sunrise in mid-December. Local midnight is 13:00 UTC (UTC+11).
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Russia Time Zone 10");
+        var s = new ThemeSwitchSettings();
+        var before = ThemePlanner.Current(Utc(12, 15, 12, 50), s, zone);
+        var after = ThemePlanner.Current(Utc(12, 15, 13, 10), s, zone);
+        Assert.True(before.Dark);
+        Assert.Equal(before.SinceUtc, after.SinceUtc);
+        Assert.True(before.SinceUtc < Utc(12, 1, 0));   // began weeks ago, at the last sunset
+    }
+
+    [Fact]
     public void Every_Windows_time_zone_gives_a_period()
     {
         var s = new ThemeSwitchSettings();
