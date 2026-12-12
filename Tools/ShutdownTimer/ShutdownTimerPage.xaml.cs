@@ -1,37 +1,34 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using Forms = System.Windows.Forms;
 
-namespace ShutdownTimer;
+namespace Keycaps;
 
 // Schedules the shutdown with Windows' own `shutdown /s /t <seconds>`, so it still happens if this
 // app exits. While a shutdown is pending the app also keeps the PC awake (from the tray), and
 // because Windows' countdown pauses while the PC sleeps, it re-checks the wall clock after every
 // resume and corrects the countdown (see ShutdownPlanner).
-public partial class MainWindow : Window
+public partial class ShutdownTimerPage : UserControl, ITool
 {
-    static string StateFile => Path.Combine(ShutdownCommand.DataFolder, "scheduled.txt");
+    static string StateFile => Path.Combine(AppPaths.DataFolder, "scheduled.txt");
 
     const double RingSize = 232, RingStroke = 8;
 
     /// <summary>A gap this long between 1-second ticks means the PC (or this process) was suspended.</summary>
     static readonly TimeSpan ResumeGap = TimeSpan.FromSeconds(5);
 
+    readonly ShellWindow shell;
+    readonly Settings settings;
     readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly KeepAwake keepAwake = new();
-    readonly TrayIcon tray;
-    readonly Settings settings = Settings.Load();
-    bool settingsOpen;
+    readonly Forms.ToolStripItem skipItem, cancelItem;
 
     int hour12 = 3;   // 1..12
     int minute;       // 0..59
@@ -43,13 +40,19 @@ public partial class MainWindow : Window
     TimeSpan repeatTime;      // time of day of the repeating schedule (a snoozed target may differ)
     bool warned;              // the heads-up before this target was shown
     DateTime lastTickUtc = DateTime.UtcNow;
-    bool exiting;
 
-    public MainWindow()
+    public ShutdownTimerPage(ShellWindow shell)
     {
+        this.shell = shell;
+        settings = shell.Settings;
         InitializeComponent();
 
-        tray = new TrayIcon(ShowFromTray, OpenSettings, CancelShutdown, SkipNext, ExitApp);
+        PageRoot.Children.Remove(SettingsCards);
+        SettingsSection = SettingsCards;
+        WarnCombo.SelectedIndex = Array.IndexOf(Settings.WarnChoices, settings.WarnMinutes);
+
+        skipItem = new Forms.ToolStripMenuItem("Skip next shutdown", null, (_, _) => SkipNext()) { Visible = false };
+        cancelItem = new Forms.ToolStripMenuItem("Cancel shutdown", null, (_, _) => CancelShutdown());
 
         tick.Tick += (_, _) => OnTick();
         tick.Start();
@@ -57,7 +60,8 @@ public partial class MainWindow : Window
 
         LoadState();
         SyncDayChips();
-        Activated += (_, _) => RefreshAutoStartBar();   // it may have been switched in Task Manager
+        shell.Activated += (_, _) => RefreshAutoStartBar();   // it may have been switched in Task Manager
+        IsVisibleChanged += (_, _) => RefreshAutoStartBar();   // or on the Settings page
         if (scheduledAt is not null)
             Resync();   // the PC may have slept, or restarted, while the app was closed
         else
@@ -66,85 +70,6 @@ public partial class MainWindow : Window
 
     // Windows' last boot time. The tick count keeps counting through sleep, so this stays stable.
     static DateTime LastBoot => DateTime.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
-
-    // ---------- Mica window chrome ----------
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct Margins { public int Left, Right, Top, Bottom; }
-
-    [DllImport("dwmapi.dll")]
-    static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
-
-    [DllImport("dwmapi.dll")]
-    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-
-    [DllImport("user32.dll")]
-    static extern int GetWindowLong(IntPtr hwnd, int index);
-
-    [DllImport("user32.dll")]
-    static extern int SetWindowLong(IntPtr hwnd, int index, int value);
-
-    const int GWL_STYLE = -16;
-    const int WS_SYSMENU = 0x00080000;
-    const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-    const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
-    const int DWMWA_CAPTION_COLOR = 35;
-    const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
-    const int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
-    const int DWMSBT_TABBEDWINDOW = 4; // Mica Alt
-    const int DWMWCP_ROUND = 2;
-
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-
-        var hwnd = new WindowInteropHelper(this).Handle;
-        HwndSource.FromHwnd(hwnd).CompositionTarget.BackgroundColor = Colors.Transparent;
-
-        var margins = new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-        DwmExtendFrameIntoClientArea(hwnd, ref margins);
-
-        int round = DWMWCP_ROUND;
-        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
-        ApplyDarkMode(hwnd);
-
-        // With the frame extended, DWM still paints its caption band (in the accent colour when
-        // "Show accent colour on title bars" is on) and its own caption buttons over ours.
-        // COLOR_NONE stops the band; dropping WS_SYSMENU stops the buttons. Alt+F4 still works.
-        int captionNone = DWMWA_COLOR_NONE;
-        DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref captionNone, sizeof(int));
-        SetWindowLong(hwnd, GWL_STYLE, GetWindowLong(hwnd, GWL_STYLE) & ~WS_SYSMENU);
-
-        int backdrop = DWMSBT_TABBEDWINDOW;
-        if (DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int)) != 0)
-            SetResourceReference(BackgroundProperty, "ApplicationBackgroundBrush"); // pre-22H2: solid fallback
-
-        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
-        Closed += (_, _) =>
-        {
-            SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
-            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
-        };
-    }
-
-    void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
-    {
-        if (e.Category == UserPreferenceCategory.General)
-            Dispatcher.Invoke(() => ApplyDarkMode(new WindowInteropHelper(this).Handle));
-    }
-
-    // Mica's tint follows this flag, so keep it in sync with the Windows app theme.
-    static void ApplyDarkMode(IntPtr hwnd)
-    {
-        var light = Registry.GetValue(
-            @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-            "AppsUseLightTheme", 1) is int v && v != 0;
-        int dark = light ? 0 : 1;
-        DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
-    }
-
-    void Minimize_Click(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
-    void Close_Click(object sender, RoutedEventArgs e) => SystemCommands.CloseWindow(this);
 
     // ---------- Time picking ----------
 
@@ -275,62 +200,12 @@ public partial class MainWindow : Window
             IdlePanel.Visibility = Visibility.Visible;
             ScheduledPanel.Visibility = Visibility.Collapsed;
         }
-        if (settingsOpen)
-            IdlePanel.Visibility = ScheduledPanel.Visibility = Visibility.Collapsed;
     }
 
     // ---------- Settings ----------
 
     /// <summary>A warning time of Off (0) never fires: a target is never 0 minutes or less ahead and still in the future.</summary>
     TimeSpan HeadsUp => TimeSpan.FromMinutes(settings.WarnMinutes);
-
-    void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
-
-    void OpenSettings()
-    {
-        ShowFromTray();
-        settingsOpen = true;
-        SyncAutoStartCheck();
-        CloseCombo.SelectedIndex = settings.CloseToTray ? 0 : 1;
-        WarnCombo.SelectedIndex = Array.IndexOf(Settings.WarnChoices, settings.WarnMinutes);
-        VersionText.Text = $"Version {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
-        SettingsPanel.Visibility = Visibility.Visible;
-        Refresh();
-    }
-
-    void Back_Click(object sender, RoutedEventArgs e) => CloseSettings();
-
-    void CloseSettings()
-    {
-        settingsOpen = false;
-        SettingsPanel.Visibility = Visibility.Collapsed;
-        RefreshAutoStartBar();
-        Refresh();
-    }
-
-    void SyncAutoStartCheck()
-    {
-        AutoStartCheck.IsEnabled = AutoStart.Available;
-        AutoStartCheck.IsChecked = AutoStart.Enabled;
-        AutoStartNote.Text = !AutoStart.Available ? "Not available in --dry-run."
-            : AutoStart.DisabledInTaskManager ? "Turned off in Task Manager. Turn it on here to start again."
-            : "Starts quietly in the tray. Needed for repeating shutdowns.";
-    }
-
-    void AutoStartCheck_Click(object sender, RoutedEventArgs e)
-    {
-        try { AutoStart.Set(AutoStartCheck.IsChecked == true); }
-        catch (Exception ex) when (AutoStart.IsRegistryFailure(ex)) { }
-        SyncAutoStartCheck();   // shows what Windows actually has
-    }
-
-    void CloseCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        var toTray = CloseCombo.SelectedIndex != 1;
-        if (settings.CloseToTray == toTray) return;   // also fires when the page opens
-        settings.CloseToTray = toTray;
-        settings.Save();
-    }
 
     void WarnCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -340,9 +215,6 @@ public partial class MainWindow : Window
         settings.WarnMinutes = minutes;
         settings.Save();
     }
-
-    void GitHub_Click(object sender, RoutedEventArgs e) =>
-        Process.Start(new ProcessStartInfo("https://github.com/RohanGupta15/keycaps") { UseShellExecute = true });
 
     void SetAwakeStatus(string glyph, string text, bool caution)
     {
@@ -398,7 +270,7 @@ public partial class MainWindow : Window
             // The old shutdown was already cancelled above, so nothing is pending now.
             ClearState();
             OnScheduleChanged();
-            MessageBox.Show(this, $"Windows refused to schedule the shutdown (code {code}).\n\n{output}",
+            MessageBox.Show(shell, $"Windows refused to schedule the shutdown (code {code}).\n\n{output}",
                 "Shutdown Timer", MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
@@ -439,13 +311,10 @@ public partial class MainWindow : Window
     void WarnShortly(DateTime due)
     {
         warned = true;
-        CloseSettings();   // the warning and its Snooze live on the main view
         WarningText.Text = $"Your PC shuts down at {Clock(due)}. Save your work, or snooze it for {ShutdownPlanner.Snooze.TotalMinutes:0} minutes.";
         WarningBar.Visibility = Visibility.Visible;
-        ShowFromTray();
-        Topmost = true;    // in front of whatever the user is doing, without staying on top
-        Topmost = false;
-        tray.Notify($"Shutting down at {Clock(due)}", "Open Shutdown Timer to cancel or snooze.");
+        shell.ShowTool(this, toFront: true);   // the warning and its Snooze live on this page
+        shell.Notify($"Shutting down at {Clock(due)}", "Open Keycaps to cancel or snooze.");
     }
 
     // Repeating needs the app to start with Windows: after each shutdown, that's what sets up the next one.
@@ -485,11 +354,10 @@ public partial class MainWindow : Window
                 ShutdownCommand.Schedule(plan.Delay, soon);
                 lateFor ??= target;
                 WarningBar.Visibility = Visibility.Collapsed;   // the late-shutdown status replaces it
-                CloseSettings();
                 scheduledAt = soon;
                 scheduledFrom = now;
                 SaveState();
-                ShowFromTray();
+                shell.ShowTool(this);
                 break;
 
             case PlanAction.Missed:
@@ -503,12 +371,12 @@ public partial class MainWindow : Window
                 MissedText.Text = $"Your PC was asleep at {Clock(missed)} {when}, so it didn't shut down.";
                 if (repeatDays != 0)
                 {
-                    tray.Notify("Shutdown skipped", MissedText.Text);
+                    shell.Notify("Shutdown skipped", MissedText.Text);
                     ArmNextRepeat(now);
                     return;
                 }
                 MissedBar.Visibility = Visibility.Visible;
-                ShowFromTray();
+                shell.ShowTool(this);
                 break;
 
             case PlanAction.AlreadyDone:
@@ -530,81 +398,44 @@ public partial class MainWindow : Window
         if (scheduledAt is { } t)
         {
             keepAwake.Hold($"Shutdown Timer: keeping the PC awake for a shutdown at {Clock(t)}");
-            tray.Update(repeatDays != 0 ? $"Next: {t:ddd} {Clock(t)}" : $"Shutdown at {Clock(t)}",
-                pending: true, repeating: repeatDays != 0);
         }
         else
         {
             lateFor = null;
             keepAwake.Release();
-            tray.Update("No shutdown scheduled", pending: false, repeating: false);
         }
+        skipItem.Visible = repeatDays != 0 && scheduledAt is not null;
+        cancelItem.Enabled = scheduledAt is not null;
+        shell.RefreshTray();
         RefreshAutoStartBar();
         Refresh();
     }
 
     void DismissMissed_Click(object sender, RoutedEventArgs e) => MissedBar.Visibility = Visibility.Collapsed;
 
-    // ---------- Window and tray ----------
+    // ---------- ITool ----------
 
-    static string HiddenNoticeFile => Path.Combine(ShutdownCommand.DataFolder, "tray-notice-shown");
+    public string Title => "Shutdown Timer";
+    public FrameworkElement Icon => new Viewbox { Width = 16, Height = 16, Child = (UIElement)FindResource("ShutdownTimerIcon") };
+    public FrameworkElement Page => this;
+    public FrameworkElement? SettingsSection { get; }
+    public IEnumerable<Forms.ToolStripItem> TrayItems => [skipItem, cancelItem];
 
-    protected override void OnClosing(CancelEventArgs e)
+    public string TrayStatus => scheduledAt is { } t
+        ? repeatDays != 0 ? $"Next shutdown {t:ddd} {Clock(t)}" : $"Shutdown at {Clock(t)}"
+        : "No shutdown scheduled";
+
+    public string? RunningNote => scheduledAt is { } t
+        ? $"It's keeping your PC awake for the shutdown at {Clock(t)}. Open it from the tray to cancel."
+        : null;
+
+    public string? ExitNote => scheduledAt is not null ? "the shutdown stays scheduled" : null;
+
+    public void Dispose()
     {
-        // Close hides to the tray unless set to quit. A pending shutdown always stays in the tray to keep the PC awake.
-        if (!exiting && (settings.CloseToTray || scheduledAt is not null))
-        {
-            e.Cancel = true;
-            HideToTray();
-            return;
-        }
-        base.OnClosing(e);
-    }
-
-    protected override void OnStateChanged(EventArgs e)
-    {
-        base.OnStateChanged(e);
-        if (WindowState == WindowState.Minimized)
-            HideToTray();
-    }
-
-    void HideToTray()
-    {
-        Hide();
-        if (File.Exists(HiddenNoticeFile))
-            return;
-        tray.Notify("Shutdown Timer is still running",
-            scheduledAt is { } t
-                ? $"It's keeping your PC awake until {Clock(t)}. Open it from the tray to cancel."
-                : "Open it from the tray, or right-click the tray icon to exit.");
-        try
-        {
-            Directory.CreateDirectory(ShutdownCommand.DataFolder);
-            File.WriteAllText(HiddenNoticeFile, "");
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-    }
-
-    protected override void OnClosed(EventArgs e)
-    {
+        tick.Stop();
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         keepAwake.Dispose();
-        tray.Dispose();
-        base.OnClosed(e);
-    }
-
-    public void ShowFromTray()
-    {
-        Show();
-        if (WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
-        Activate();
-    }
-
-    void ExitApp()
-    {
-        exiting = true;
-        Close();
     }
 
     // ---------- Persistence: "<scheduledAt>|<scheduledFrom>|<repeatDays>|<repeatTime>" ----------

@@ -2,23 +2,23 @@ using System.Drawing;
 using System.Windows;
 using Forms = System.Windows.Forms;
 
-namespace ShutdownTimer;
+namespace Keycaps;
 
-/// <summary>System tray icon, shown for as long as the app runs. Closing or minimizing the window hides it here.</summary>
+/// <summary>System tray icon, shown for as long as the app runs. Each tool adds its own items to the menu.</summary>
 sealed class TrayIcon : IDisposable
 {
     readonly Forms.NotifyIcon icon;
-    readonly Forms.ToolStripItem skipItem, cancelItem, exitItem;
+    readonly Forms.ContextMenuStrip menu;
+    readonly Forms.ToolStripItem exitItem;
+    int toolItemsEnd;   // tools' items go after "Open Keycaps", in the order the tools were added
 
-    public TrayIcon(Action open, Action openSettings, Action cancelShutdown, Action skipNext, Action exit)
+    public TrayIcon(Action open, Action openSettings, Action exit)
     {
-        var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Open Shutdown Timer", null, (_, _) => open());
-        menu.Items.Add("Settings", null, (_, _) => openSettings());
-        skipItem = menu.Items.Add("Skip next shutdown", null, (_, _) => skipNext());
-        skipItem.Visible = false;
-        cancelItem = menu.Items.Add("Cancel shutdown", null, (_, _) => cancelShutdown());
+        menu = new Forms.ContextMenuStrip();
+        menu.Items.Add("Open Keycaps", null, (_, _) => open());
         menu.Items.Add(new Forms.ToolStripSeparator());
+        toolItemsEnd = menu.Items.Count;
+        menu.Items.Add("Settings", null, (_, _) => openSettings());
         var autoStartItem = new Forms.ToolStripMenuItem("Start with Windows", null, (_, _) => ToggleAutoStart())
         {
             Enabled = AutoStart.Available,
@@ -40,10 +40,22 @@ sealed class TrayIcon : IDisposable
         {
             Icon = new Icon(stream, Forms.SystemInformation.SmallIconSize),
             ContextMenuStrip = menu,
-            Text = "Shutdown Timer",
+            Text = "Keycaps",
             Visible = true,
         };
         icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) open(); };
+    }
+
+    public void AddToolItems(IEnumerable<Forms.ToolStripItem> items)
+    {
+        var added = false;
+        foreach (var item in items)
+        {
+            menu.Items.Insert(toolItemsEnd++, item);
+            added = true;
+        }
+        if (added)
+            menu.Items.Insert(toolItemsEnd++, new Forms.ToolStripSeparator());
     }
 
     void ToggleAutoStart()
@@ -56,12 +68,12 @@ sealed class TrayIcon : IDisposable
         }
     }
 
-    public void Update(string status, bool pending, bool repeating)
+    /// <param name="exitNote">Why Exit leaves something behind, e.g. "the shutdown stays scheduled", or null.</param>
+    public void Update(string status, string? exitNote)
     {
-        skipItem.Visible = repeating;
-        icon.Text = $"Shutdown Timer: {status}"; // tooltip max is 127 chars
-        cancelItem.Enabled = pending;
-        exitItem.Text = pending ? "Exit (the shutdown stays scheduled)" : "Exit";
+        var text = $"Keycaps: {status}";
+        icon.Text = text.Length <= 127 ? text : text[..126] + "…"; // the tooltip's limit
+        exitItem.Text = exitNote is null ? "Exit" : $"Exit ({exitNote})";
     }
 
     public void Notify(string title, string text) =>

@@ -1,4 +1,4 @@
-namespace ShutdownTimer;
+namespace Keycaps;
 
 public enum PlanAction
 {

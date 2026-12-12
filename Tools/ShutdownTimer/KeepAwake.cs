@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace ShutdownTimer;
+namespace Keycaps;
 
 /// <summary>
 /// Holds a PowerRequestSystemRequired request so Windows doesn't idle into sleep before the shutdown.

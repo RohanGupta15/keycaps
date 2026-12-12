@@ -45,7 +45,7 @@
 - **Keeps the PC awake until then.** While a shutdown is pending, the app holds a power request so Windows doesn't idle into sleep, and closing the window keeps it in the system tray.
 - **Handles sleep.** After the PC wakes, it checks the clock and corrects Windows' countdown. If the shutdown time passed while the PC was asleep, it either shuts down after a 60-second warning (if it's within 10 minutes) or tells you it was skipped. It never powers off hours later when you open the lid.
 - **Start with Windows** (tray menu): it starts quietly in the tray. No admin rights needed.
-- **Settings** (gear in the title bar, or the tray menu): Start with Windows, what the close button does, and how long before a shutdown to warn (Off, 1, 5, 10 or 15 minutes).
+- **Settings** (in the window's menu, or the tray menu): Start with Windows, what the close button does, and how long before a shutdown to warn (Off, 1, 5, 10 or 15 minutes).
 - **Native Windows 11 look:** Fluent controls, a Mica Alt backdrop and a custom title bar. Follows your light or dark theme.
 
 ## Install
@@ -67,7 +67,7 @@ The exe isn't code-signed, so Windows SmartScreen may warn the first time you ru
 | Skip one night | **Skip this one**, or **Skip next shutdown** in the tray menu |
 | Put it off | **Snooze 15 min** in the warning 5 minutes before |
 | Cancel | **Cancel shutdown**. This also stops a repeat |
-| Change settings | The gear in the title bar, or **Settings** in the tray menu |
+| Change settings | **Settings** in the window's menu or the tray menu |
 
 Closing or minimizing the window moves the app to the system tray, where it keeps the PC awake while a shutdown is pending. Click the tray icon to reopen it, or right-click for **Cancel shutdown** and **Exit**. To make the close button quit instead, change it in **Settings**. With a shutdown pending it still goes to the tray.
 
@@ -78,11 +78,12 @@ Closing or minimizing the window moves the app to the system tray, where it keep
 
 - Scheduling runs Windows' own `shutdown /s /t <seconds> /d p:0:0`, with the seconds counted to the chosen time. Cancelling runs `shutdown /a`.
 - **Staying awake:** while a shutdown is pending, the app holds a `PowerRequestSystemRequired` power request (`PowerSetRequest`). It shows up in `powercfg /requests`, run from an administrator terminal.
-- **Sleep:** `shutdown /t` counts seconds, and the count pauses while the PC sleeps. So after every resume, the app compares the clock with the target, which is the source of truth. It detects a resume from Windows' resume event or a gap between its 1-second ticks, since apps don't always get the event on Modern Standby. It then re-arms the countdown, shuts down late with a warning, or reports a skipped shutdown. The rules live in [`ShutdownPlanner.cs`](ShutdownPlanner.cs).
+- **Sleep:** `shutdown /t` counts seconds, and the count pauses while the PC sleeps. So after every resume, the app compares the clock with the target, which is the source of truth. It detects a resume from Windows' resume event or a gap between its 1-second ticks, since apps don't always get the event on Modern Standby. It then re-arms the countdown, shuts down late with a warning, or reports a skipped shutdown. The rules live in [`ShutdownPlanner.cs`](Tools/ShutdownTimer/ShutdownPlanner.cs).
 - **Repeating:** after each shutdown, the app has to start with Windows to set up the next one. If Start with Windows is off, the window offers to turn it on. Countdowns are measured in UTC, so a daylight-saving change doesn't move a shutdown by an hour.
-- Settings are saved to `%LOCALAPPDATA%\ShutdownTimer\settings.json`. A missing or broken file falls back to the defaults.
-- The chosen time is saved to `%LOCALAPPDATA%\ShutdownTimer\scheduled.txt`, so the app can pick the schedule up again after a restart or sleep. If Windows restarted after the target, the shutdown already happened and the saved time is simply dropped.
-- **Start with Windows** adds `"<exe>" --background` to `HKCU\...\CurrentVersion\Run`, and updates the path if the exe moves. If you turn it off in Task Manager → Startup apps, the tray menu says so. `--dry-run` never touches it.
+- Settings are saved to `%LOCALAPPDATA%\Keycaps\settings.json`. A missing or broken file falls back to the defaults.
+- The chosen time is saved to `%LOCALAPPDATA%\Keycaps\scheduled.txt`, so the app can pick the schedule up again after a restart or sleep. If Windows restarted after the target, the shutdown already happened and the saved time is simply dropped.
+- **Start with Windows** adds `"<exe>" --background` to `HKCU\...\CurrentVersion\Run` as `Keycaps`, and updates the path if the exe moves. If you turn it off in Task Manager → Startup apps, the tray menu says so. `--dry-run` never touches it.
+- **Coming from Shutdown Timer v1 or v2:** on first run Keycaps copies `%LOCALAPPDATA%\ShutdownTimer` to `%LOCALAPPDATA%\Keycaps` (schedule and settings) and replaces the old `ShutdownTimer` Start with Windows entry with its own, keeping a Task Manager "disabled". If the old app is still running, Keycaps asks you to exit it first, so a shutdown is never scheduled twice.
 - The window applies the Mica Alt backdrop through `DwmSetWindowAttribute` and draws its own title bar.
 
 ## Known limitations
@@ -112,10 +113,10 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 ### Testing
 
 ```powershell
-dotnet test tests/ShutdownTimer.Tests/ShutdownTimer.Tests.csproj
+dotnet test tests/Keycaps.Tests/Keycaps.Tests.csproj
 ```
 
-Run the app with `--dry-run` to try scheduling, sleep handling and the tray without shutting anything down. In that mode it logs the `shutdown` commands it would run to `%LOCALAPPDATA%\ShutdownTimer-dryrun\dry-run.log`, and keeps its own schedule there:
+Run the app with `--dry-run` to try scheduling, sleep handling and the tray without shutting anything down. In that mode it logs the `shutdown` commands it would run to `%LOCALAPPDATA%\Keycaps-dryrun\dry-run.log`, and keeps its own schedule there:
 
 ```powershell
 dotnet run -c Release -- --dry-run
@@ -123,7 +124,7 @@ dotnet run -c Release -- --dry-run
 
 ## Releasing
 
-The version lives in `<Version>` in [`ShutdownTimer.csproj`](ShutdownTimer.csproj). When a change merged to `main` raises the **major** version above the highest released `vN.x.x` tag (for example `1.4.2` → `2.0.0`), the [Release workflow](.github/workflows/release.yml) builds the exe and publishes a GitHub Release with it. Minor and patch bumps don't release.
+The version lives in `<Version>` in [`Keycaps.csproj`](Keycaps.csproj). When a change merged to `main` raises the **major** version above the highest released `vN.x.x` tag (for example `1.4.2` → `2.0.0`), the [Release workflow](.github/workflows/release.yml) builds the exe and publishes a GitHub Release with it. Minor and patch bumps don't release.
 
 If the `RELEASE_TOKEN` secret (a fine-grained PAT with **Contents: Read and write** on this repo) is set, releases are created under its owner's name. Otherwise they're created by `github-actions[bot]`.
 
@@ -131,20 +132,26 @@ If the `RELEASE_TOKEN` secret (a fine-grained PAT with **Contents: Read and writ
 
 ```
 keycaps/
-├─ App.xaml(.cs)            app entry: single instance, --dry-run, Fluent theme
-├─ MainWindow.xaml(.cs)     UI, Mica Alt window chrome, scheduling, sleep handling
-├─ ShutdownPlanner.cs       what to do after sleep or restart (unit-tested)
-├─ KeepAwake.cs             power request that keeps the PC awake
-├─ ShutdownCommand.cs       runs shutdown.exe (or logs it in --dry-run)
-├─ TrayIcon.cs              system tray icon and menu
-├─ AutoStart.cs             Start with Windows (Run key)
-├─ Settings.cs              user settings (settings.json)
-├─ ShutdownTimer.csproj     version, icon, build settings
-├─ tests/                   xUnit tests for ShutdownPlanner
-├─ brand/                   logo kit: SVG masters, .ico, PNGs, guidelines
-│  └─ build/                scripts that regenerate the kit
-├─ docs/screenshots/        images used in this README
-└─ .github/workflows/       release automation
+├─ App.xaml(.cs)                 app entry: single instance, --dry-run, migration, shared styles
+├─ Keycaps.csproj                version, icon, build settings
+├─ Shell/                        what every tool shares
+│  ├─ ShellWindow.xaml(.cs)      window: Mica Alt chrome, menu of tools, Settings page, close to tray
+│  ├─ ITool.cs                   what a tool gives the shell: page, settings cards, tray items, status
+│  ├─ TrayIcon.cs                system tray icon and menu
+│  ├─ AutoStart.cs               Start with Windows (Run key)
+│  ├─ Settings.cs                user settings (settings.json)
+│  ├─ AppPaths.cs                data folder, --dry-run
+│  └─ Migration.cs               carries a Shutdown Timer v1/v2 install over (unit-tested)
+├─ Tools/ShutdownTimer/
+│  ├─ ShutdownTimerPage.xaml(.cs) scheduling UI and sleep handling
+│  ├─ ShutdownPlanner.cs         what to do after sleep or restart (unit-tested)
+│  ├─ KeepAwake.cs               power request that keeps the PC awake
+│  └─ ShutdownCommand.cs         runs shutdown.exe (or logs it in --dry-run)
+├─ tests/                        xUnit tests
+├─ brand/                        logo kit: SVG masters, .ico, PNGs, guidelines
+│  └─ build/                     scripts that regenerate the kit
+├─ docs/screenshots/             images used in this README
+└─ .github/workflows/            release automation
 ```
 
 ## Roadmap

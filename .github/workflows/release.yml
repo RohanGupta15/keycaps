@@ -1,5 +1,5 @@
-# Publishes ShutdownTimer.exe as a GitHub Release whenever the MAJOR part of <Version> in
-# ShutdownTimer.csproj goes above the highest released vN.x.x tag. Minor/patch bumps don't release.
+# Publishes Keycaps.exe as a GitHub Release whenever the MAJOR part of <Version> in
+# Keycaps.csproj goes above the highest released vN.x.x tag. Minor/patch bumps don't release.
 #
 # To ship a release: bump <Version> to the next major (e.g. 1.4.2 -> 2.0.0) and merge to main.
 name: Release
@@ -7,7 +7,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: [ShutdownTimer.csproj]
+    paths: [Keycaps.csproj]
   workflow_dispatch:
 
 permissions:
@@ -29,9 +29,9 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $version = ([xml](Get-Content ShutdownTimer.csproj)).SelectSingleNode('//Version').InnerText
+          $version = ([xml](Get-Content Keycaps.csproj)).SelectSingleNode('//Version').InnerText
           if ($version -notmatch '^\d+\.\d+\.\d+$') {
-              throw "<Version> in ShutdownTimer.csproj must be MAJOR.MINOR.PATCH, got '$version'"
+              throw "<Version> in Keycaps.csproj must be MAJOR.MINOR.PATCH, got '$version'"
           }
           $major = [int]$version.Split('.')[0]
           $released = @(git tag --list 'v*' | ForEach-Object { if ($_ -match '^v(\d+)\.\d+\.\d+$') { [int]$Matches[1] } })
@@ -51,9 +51,9 @@ jobs:
         if: steps.version.outputs.release == 'true'
         shell: pwsh
         run: |
-          dotnet publish ShutdownTimer.csproj -c Release -r win-x64 --self-contained false `
+          dotnet publish Keycaps.csproj -c Release -r win-x64 --self-contained false `
             -p:PublishSingleFile=true -o publish
-          Copy-Item publish/ShutdownTimer.exe "ShutdownTimer-v${{ steps.version.outputs.version }}-win-x64.exe"
+          Copy-Item publish/Keycaps.exe "Keycaps-v${{ steps.version.outputs.version }}-win-x64.exe"
 
       - name: Create GitHub Release
         if: steps.version.outputs.release == 'true'
@@ -65,8 +65,8 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "v$env:VERSION" "ShutdownTimer-v$env:VERSION-win-x64.exe" `
+          gh release create "v$env:VERSION" "Keycaps-v$env:VERSION-win-x64.exe" `
             --target "$env:GITHUB_SHA" `
-            --title "Shutdown Timer v$env:VERSION" `
+            --title "Keycaps v$env:VERSION" `
             --notes "Requires the [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0) (x64)." `
             --generate-notes

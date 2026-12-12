@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace ShutdownTimer;
+namespace Keycaps;
 
 /// <summary>User preferences, saved to settings.json next to the schedule. A missing or corrupt file means the defaults.</summary>
 sealed class Settings
@@ -14,7 +14,7 @@ sealed class Settings
     /// <summary>Minutes before a shutdown to warn, with Snooze. 0 = no warning.</summary>
     public int WarnMinutes { get; set; } = 5;
 
-    static string FilePath => Path.Combine(ShutdownCommand.DataFolder, "settings.json");
+    static string FilePath => Path.Combine(AppPaths.DataFolder, "settings.json");
 
     public static Settings Load() => Load(FilePath);
 

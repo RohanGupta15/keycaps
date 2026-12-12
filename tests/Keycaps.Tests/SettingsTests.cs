@@ -1,4 +1,4 @@
-namespace ShutdownTimer.Tests;
+namespace Keycaps.Tests;
 
 public sealed class SettingsTests : IDisposable
 {
