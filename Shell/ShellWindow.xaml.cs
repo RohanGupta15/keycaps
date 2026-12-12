@@ -29,6 +29,7 @@ public partial class ShellWindow : Window
         tray = new TrayIcon(() => ShowTool(null), OpenSettings, ExitApp);
 
         AddTool(new ShutdownTimerPage(this));
+        AddTool(new ThemeSwitchPage(this));
 
         CloseCombo.SelectedIndex = Settings.CloseToTray ? 0 : 1;
         VersionText.Text = $"Version {typeof(ShellWindow).Assembly.GetName().Version?.ToString(3)}";
@@ -96,8 +97,8 @@ public partial class ShellWindow : Window
     /// <summary>Tools call this when their status changes.</summary>
     public void RefreshTray()
     {
-        var exitNote = tools.Select(t => t.ExitNote).FirstOrDefault(n => n is not null);
-        tray.Update(string.Join(" · ", tools.Select(t => t.TrayStatus)), exitNote);
+        var exitNotes = tools.Select(t => t.ExitNote).OfType<string>().ToList();
+        tray.Update(string.Join(" · ", tools.Select(t => t.TrayStatus)), exitNotes.Count > 0 ? string.Join(", ", exitNotes) : null);
     }
 
     // ---------- Mica window chrome ----------
@@ -195,7 +196,7 @@ public partial class ShellWindow : Window
         AutoStartCheck.IsChecked = AutoStart.Enabled;
         AutoStartNote.Text = !AutoStart.Available ? "Not available in --dry-run."
             : AutoStart.DisabledInTaskManager ? "Turned off in Task Manager. Turn it on here to start again."
-            : "Starts quietly in the tray. Needed for repeating shutdowns.";
+            : "Starts quietly in the tray. Needed for repeating shutdowns and Theme Switch.";
     }
 
     void AutoStartCheck_Click(object sender, RoutedEventArgs e)
