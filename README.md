@@ -1,30 +1,23 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/shutdown-timer-horizontal-dark.svg">
-    <img alt="Shutdown Timer" src="brand/shutdown-timer-horizontal-light.svg" height="72">
-  </picture>
+  <img alt="" src="brand/keycaps-symbol.svg" height="96">
 </p>
 
+<h1 align="center">Keycaps</h1>
+
 <p align="center">
-  <strong>Turn off your PC at the time you choose.</strong><br>
-  A small, native-feeling Windows 11 utility, and the first tool in <em>Keycaps</em>.
+  <strong>Small Windows 11 tools that each do one thing well.</strong><br>
+  A lighter take on PowerToys: one tray app, one key per tool.
 </p>
 
 <p align="center">
   <img alt="Platform: Windows 11" src="https://img.shields.io/badge/platform-Windows%2011-0078D4">
   <img alt=".NET 9" src="https://img.shields.io/badge/.NET-9-512BD4">
-  <img alt="UI: WPF + Fluent" src="https://img.shields.io/badge/UI-WPF%20%2B%20Fluent-6468DC">
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/pick-time.png" alt="Picking a shutdown time" width="380">
-  &nbsp;
-  <img src="docs/screenshots/scheduled.png" alt="Countdown after scheduling" width="380">
+  <img alt="UI: WPF + Fluent" src="https://img.shields.io/badge/UI-WPF%20%2B%20Fluent-357DD0">
 </p>
 
 ## Contents
 
-- [Features](#features)
+- [Tools](#tools)
 - [Install](#install)
 - [Usage](#usage)
 - [How it works](#how-it-works)
@@ -35,7 +28,16 @@
 - [Roadmap](#roadmap)
 - [License](#license)
 
-## Features
+## Tools
+
+| | Tool | What it does |
+|---|---|---|
+| <img src="brand/shutdown-timer-symbol.svg" width="32" alt=""> | [Shutdown Timer](#shutdown-timer) | Turns off your PC at the time you choose, once or on chosen days |
+| <img src="brand/theme-switch-symbol.svg" width="32" alt=""> | [Theme Switch](#theme-switch) | Switches Windows between light and dark at sunrise and sunset, or at set times |
+
+Both live in one window (a menu on the left, one page per tool) and one tray icon.
+
+### Shutdown Timer
 
 - **Pick a clock time, not a duration.** Set 3:00 AM and it shuts down at 3:00 AM. If that time has already passed today, it's set for tomorrow.
 - **Repeat on chosen days:** every day, weekdays or any days you pick. **Skip this one** skips a single night, and 5 minutes before each shutdown the window pops up so you can snooze it for 15 minutes.
@@ -44,9 +46,6 @@
 - **Survives closing the app.** Windows holds the shutdown, not the app.
 - **Keeps the PC awake until then.** While a shutdown is pending, the app holds a power request so Windows doesn't idle into sleep, and closing the window keeps it in the system tray.
 - **Handles sleep.** After the PC wakes, it checks the clock and corrects Windows' countdown. If the shutdown time passed while the PC was asleep, it either shuts down after a 60-second warning (if it's within 10 minutes) or tells you it was skipped. It never powers off hours later when you open the lid.
-- **Start with Windows** (tray menu): it starts quietly in the tray. No admin rights needed.
-- **Settings** (in the window's menu, or the tray menu): Start with Windows, what the close button does, and how long before a shutdown to warn (Off, 1, 5, 10 or 15 minutes).
-- **Native Windows 11 look:** Fluent controls, a Mica Alt backdrop and a custom title bar. Follows your light or dark theme.
 
 ### Theme Switch
 
@@ -55,15 +54,25 @@
 - **Switch it yourself any time** with **Switch to dark/light now** (page or tray menu). Your choice stays until the next scheduled switch.
 - **Apps, Windows or both:** switch app windows, the taskbar and Start, or both.
 
+### Everywhere
+
+- **Start with Windows** (Settings or the tray menu): Keycaps starts quietly in the tray. No admin rights needed.
+- **Settings** (in the window's menu, or the tray menu): Start with Windows, what the close button does, and how long before a shutdown to warn (Off, 1, 5, 10 or 15 minutes).
+- **Native Windows 11 look:** Fluent controls, a Mica Alt backdrop and a custom title bar. Follows your light or dark theme.
+
 ## Install
 
-1. Download `ShutdownTimer-vX.Y.Z-win-x64.exe` from the latest [release](../../releases/latest).
+1. Download `Keycaps-vX.Y.Z-win-x64.exe` from the latest [release](../../releases/latest).
 2. Install the [.NET 9 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/9.0) if you don't already have it.
 3. Run the exe. It's a single file and needs no installer.
 
 The exe isn't code-signed, so Windows SmartScreen may warn the first time you run it.
 
+**Coming from Shutdown Timer v1 or v2?** Exit it from its tray icon, then start Keycaps. Your schedule and settings come along, and Keycaps takes over its Start with Windows entry. You can delete the old exe afterwards.
+
 ## Usage
+
+### Shutdown Timer
 
 | To | Do |
 |---|---|
@@ -80,6 +89,18 @@ Closing or minimizing the window moves the app to the system tray, where it keep
 
 > [!WARNING]
 > At the scheduled time, Windows closes open apps **without asking you to save**. Save your work first.
+
+### Theme Switch
+
+| To | Do |
+|---|---|
+| Turn it on | **Switch automatically** on the Theme Switch page |
+| Follow the sun | Pick **Sunrise to sunset**, then move either switch up to an hour earlier or later |
+| Use set times | Pick **Custom times**, then the times for light and dark |
+| Choose what switches | Under **Switch**: apps and Windows, apps only, or Windows only (taskbar, Start) |
+| Switch now | **Switch to dark/light now** on the page or in the tray menu. It stays until the next scheduled switch |
+
+While switching is on, closing the window keeps Keycaps in the tray so it can keep switching.
 
 ## How it works
 
@@ -167,7 +188,6 @@ keycaps/
 ├─ tests/                        xUnit tests
 ├─ brand/                        logo kit: SVG masters, .ico, PNGs, guidelines
 │  └─ build/                     scripts that regenerate the kit
-├─ docs/screenshots/             images used in this README
 └─ .github/workflows/            release automation
 ```
 

@@ -8,7 +8,7 @@
         ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen"
         Background="Transparent"
-        Icon="/brand/shutdown-timer.ico"
+        Icon="/brand/keycaps.ico"
         FontFamily="Segoe UI Variable Text, Segoe UI">
 
     <!-- Client area covers the whole window so the Mica backdrop (applied in code)
@@ -64,8 +64,7 @@
         <!-- ============ Title bar ============ -->
         <Grid Grid.Row="0">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                <!-- Shutdown Timer's key until the suite key is designed (brand/GUIDELINES.md). -->
-                <ContentControl Content="{StaticResource ShutdownTimerIcon}" Focusable="False" VerticalAlignment="Center" />
+                <ContentControl Content="{StaticResource KeycapsIcon}" Focusable="False" VerticalAlignment="Center" />
                 <TextBlock Text="Keycaps" FontSize="12" Margin="12,0,0,1" VerticalAlignment="Center">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
