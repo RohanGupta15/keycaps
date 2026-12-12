@@ -35,7 +35,7 @@ sealed class TrayIcon : IDisposable
         menu.Items.Add(new Forms.ToolStripSeparator());
         exitItem = menu.Items.Add("Exit", null, (_, _) => exit());
 
-        var stream = Application.GetResourceStream(new Uri("pack://application:,,,/brand/shutdown-timer.ico")).Stream;
+        var stream = Application.GetResourceStream(new Uri("pack://application:,,,/brand/keycaps.ico")).Stream;
         icon = new Forms.NotifyIcon
         {
             Icon = new Icon(stream, Forms.SystemInformation.SmallIconSize),

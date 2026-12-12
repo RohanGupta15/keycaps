@@ -1,4 +1,4 @@
-"""Renders the app icon PNGs and packs a multi-size Windows .ico (PNG-compressed frames).
+"""Renders each key's PNGs and packs a multi-size Windows .ico (PNG-compressed frames) per key.
 
 Sizes follow Windows' icon scaling needs (16-256). 16/20/24 use the pixel-fitted small cut; 32+ use the full drawing.
 Run after kit.py:  python icons.py
@@ -32,15 +32,18 @@ def pack_ico(frames, dst):
         fh.write(header + entries + blobs)
 
 
+KEYS = ["shutdown-timer", "theme-switch", "keycaps"]   # as in kit.py's TOOLS
+
 if __name__ == "__main__":
     os.makedirs(PNG_DIR, exist_ok=True)
-    frames = []
-    for s in SIZES:
-        src = "shutdown-timer-symbol-small.svg" if s in SMALL else "shutdown-timer-symbol.svg"
-        dst = os.path.join(PNG_DIR, f"shutdown-timer-{s}.png")
-        render(os.path.join(BRAND, src), dst, s)
-        frames.append((s, open(dst, "rb").read()))
-    for s in (512, 1024):
-        render(os.path.join(BRAND, "shutdown-timer-symbol.svg"), os.path.join(PNG_DIR, f"shutdown-timer-{s}.png"), s)
-    pack_ico(frames, os.path.join(BRAND, "shutdown-timer.ico"))
-    print("ico frames:", SIZES)
+    for key in KEYS:
+        frames = []
+        for s in SIZES:
+            src = f"{key}-symbol-small.svg" if s in SMALL else f"{key}-symbol.svg"
+            dst = os.path.join(PNG_DIR, f"{key}-{s}.png")
+            render(os.path.join(BRAND, src), dst, s)
+            frames.append((s, open(dst, "rb").read()))
+        for s in (512, 1024):
+            render(os.path.join(BRAND, f"{key}-symbol.svg"), os.path.join(PNG_DIR, f"{key}-{s}.png"), s)
+        pack_ico(frames, os.path.join(BRAND, f"{key}.ico"))
+        print(key, "ico frames:", SIZES)
