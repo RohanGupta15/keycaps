@@ -77,8 +77,9 @@ public partial class ShellWindow : Window
     /// <summary>Opens the window on <paramref name="tool"/>'s page (null: whatever page was open). <paramref name="toFront"/> puts it in front of other apps.</summary>
     internal void ShowTool(ITool? tool, bool toFront = false)
     {
-        if (tool is not null)
-            navItems[tool].IsChecked = true;
+        // A tool can ask while it's still being constructed (a missed shutdown at startup): the constructor selects the first page then.
+        if (tool is not null && navItems.TryGetValue(tool, out var item))
+            item.IsChecked = true;
         Show();
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
