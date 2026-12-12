@@ -19,11 +19,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The planner is plain C# with no WPF dependency, so it's linked in rather than referencing the app. -->
-    <Compile Include="..\..\ShutdownPlanner.cs" Link="ShutdownPlanner.cs" />
-    <Compile Include="..\..\AutoStart.cs" Link="AutoStart.cs" />
-    <Compile Include="..\..\Settings.cs" Link="Settings.cs" />
-    <Compile Include="..\..\ShutdownCommand.cs" Link="ShutdownCommand.cs" />
+    <!-- These files are plain C# with no WPF dependency, so they're linked in rather than referencing the app. -->
+    <Compile Include="..\..\Tools\ShutdownTimer\ShutdownPlanner.cs" Link="ShutdownPlanner.cs" />
+    <Compile Include="..\..\Shell\AppPaths.cs" Link="AppPaths.cs" />
+    <Compile Include="..\..\Shell\AutoStart.cs" Link="AutoStart.cs" />
+    <Compile Include="..\..\Shell\Migration.cs" Link="Migration.cs" />
+    <Compile Include="..\..\Shell\Settings.cs" Link="Settings.cs" />
   </ItemGroup>
 
 </Project>

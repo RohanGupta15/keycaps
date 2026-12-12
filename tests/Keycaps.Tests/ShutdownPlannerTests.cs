@@ -1,6 +1,5 @@
-using ShutdownTimer;
 
-namespace ShutdownTimer.Tests;
+namespace Keycaps.Tests;
 
 public class ShutdownPlannerTests
 {

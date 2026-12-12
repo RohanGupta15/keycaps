@@ -2,18 +2,11 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 
-namespace ShutdownTimer;
+namespace Keycaps;
 
 /// <summary>Runs shutdown.exe, or with --dry-run only logs what it would run.</summary>
 static class ShutdownCommand
 {
-    public static bool DryRun { get; set; }
-
-    /// <summary>Per-mode data folder, so a dry run never touches the real schedule.</summary>
-    public static string DataFolder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        DryRun ? "ShutdownTimer-dryrun" : "ShutdownTimer");
-
     /// <summary>Starts Windows' shutdown countdown. /d p:0:0 logs it as a planned shutdown.</summary>
     public static (int code, string output) Schedule(TimeSpan delay, DateTime target)
     {
@@ -27,10 +20,10 @@ static class ShutdownCommand
 
     static (int code, string output) Run(string args)
     {
-        if (DryRun)
+        if (AppPaths.DryRun)
         {
-            Directory.CreateDirectory(DataFolder);
-            File.AppendAllText(Path.Combine(DataFolder, "dry-run.log"),
+            Directory.CreateDirectory(AppPaths.DataFolder);
+            File.AppendAllText(Path.Combine(AppPaths.DataFolder, "dry-run.log"),
                 $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  shutdown {args}{Environment.NewLine}");
             return (0, "");
         }

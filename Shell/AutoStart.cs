@@ -2,7 +2,7 @@ using System.IO;
 using System.Security;
 using Microsoft.Win32;
 
-namespace ShutdownTimer;
+namespace Keycaps;
 
 /// <summary>
 /// Start with Windows through the per-user Run key (no admin rights needed). Windows' Task Manager
@@ -10,15 +10,15 @@ namespace ShutdownTimer;
 /// </summary>
 static class AutoStart
 {
-    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-    const string ValueName = "ShutdownTimer";
+    public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    public const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    public const string ValueName = "Keycaps";
     public const string BackgroundArg = "--background";
 
-    static string Command => $"\"{Environment.ProcessPath}\" {BackgroundArg}";
+    public static string Command => $"\"{Environment.ProcessPath}\" {BackgroundArg}";
 
     /// <summary>Unavailable in --dry-run, so trying it out never changes what starts with Windows.</summary>
-    public static bool Available => !ShutdownCommand.DryRun;
+    public static bool Available => !AppPaths.DryRun;
 
     static bool Registered
     {
