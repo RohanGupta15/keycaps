@@ -276,7 +276,8 @@ def check_palettes():
     for hue, p in PALETTES.items():
         for key in ("face_hi", "face_lo", "face"):
             worst = min(contrast(p[key], "#202020"), contrast(p[key], "#F3F3F3"))
-            assert worst >= 3, f"{hue} {key} {p[key]} only reaches {worst:.2f}:1"
+            if worst < 3:
+                raise ValueError(f"{hue} {key} {p[key]} only reaches {worst:.2f}:1")
 
 
 if __name__ == "__main__":

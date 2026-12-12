@@ -98,7 +98,7 @@ Theme Switch (amber) and Keycaps (blue), same roles:
 - Glyphs follow Microsoft's app-icon guidance: one literal metaphor, no letters, drawn straight-on. Each tool also needs a hand-drawn 16 px cut.
 - Hues in use: blue (Keycaps), indigo (Shutdown Timer), amber (Theme Switch). Pick the next tool's hue from the rest.
 - Never use a four-squares glyph: it reads as the Windows logo.
-- To add a key: add a palette and a glyph (full and 16 px) to `TOOLS` in `kit.py`, add its name to `KEYS` in `icons.py`, then regenerate.
+- To add a key: add a palette and a glyph (full and 16 px) to `TOOLS` in `kit.py`, then regenerate.
 
 ## Regenerating
 From `brand/build/`:

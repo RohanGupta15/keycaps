@@ -188,7 +188,6 @@ keycaps/
 ├─ tests/                        xUnit tests
 ├─ brand/                        logo kit: SVG masters, .ico, PNGs, guidelines
 │  └─ build/                     scripts that regenerate the kit
-├─ docs/screenshots/             images used in this README
 └─ .github/workflows/            release automation
 ```
 

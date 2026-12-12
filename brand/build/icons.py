@@ -32,7 +32,9 @@ def pack_ico(frames, dst):
         fh.write(header + entries + blobs)
 
 
-KEYS = ["shutdown-timer", "theme-switch", "keycaps"]   # as in kit.py's TOOLS
+from kit import TOOLS
+
+KEYS = list(TOOLS)
 
 if __name__ == "__main__":
     os.makedirs(PNG_DIR, exist_ok=True)
