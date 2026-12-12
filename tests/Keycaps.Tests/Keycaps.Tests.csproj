@@ -25,6 +25,11 @@
     <Compile Include="..\..\Shell\AutoStart.cs" Link="AutoStart.cs" />
     <Compile Include="..\..\Shell\Migration.cs" Link="Migration.cs" />
     <Compile Include="..\..\Shell\Settings.cs" Link="Settings.cs" />
+    <Compile Include="..\..\Shell\JsonFile.cs" Link="JsonFile.cs" />
+    <Compile Include="..\..\Tools\ThemeSwitch\SunTimes.cs" Link="SunTimes.cs" />
+    <Compile Include="..\..\Tools\ThemeSwitch\ThemePlanner.cs" Link="ThemePlanner.cs" />
+    <Compile Include="..\..\Tools\ThemeSwitch\ThemeSwitchSettings.cs" Link="ThemeSwitchSettings.cs" />
+    <Compile Include="..\..\Tools\ThemeSwitch\TimeZoneLocations.cs" Link="TimeZoneLocations.cs" />
   </ItemGroup>
 
 </Project>

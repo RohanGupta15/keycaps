@@ -48,6 +48,13 @@
 - **Settings** (in the window's menu, or the tray menu): Start with Windows, what the close button does, and how long before a shutdown to warn (Off, 1, 5, 10 or 15 minutes).
 - **Native Windows 11 look:** Fluent controls, a Mica Alt backdrop and a custom title bar. Follows your light or dark theme.
 
+### Theme Switch
+
+- **Light by day, dark by night:** switches Windows between light and dark at sunrise and sunset, or at times you pick. Sunrise and sunset can be shifted up to an hour either way.
+- **No setup:** sunrise and sunset are estimated offline from your time zone, so there's no location permission and no internet needed.
+- **Switch it yourself any time** with **Switch to dark/light now** (page or tray menu). Your choice stays until the next scheduled switch.
+- **Apps, Windows or both:** switch app windows, the taskbar and Start, or both.
+
 ## Install
 
 1. Download `ShutdownTimer-vX.Y.Z-win-x64.exe` from the latest [release](../../releases/latest).
@@ -86,12 +93,15 @@ Closing or minimizing the window moves the app to the system tray, where it keep
 - **Coming from Shutdown Timer v1 or v2:** on first run Keycaps copies `%LOCALAPPDATA%\ShutdownTimer` to `%LOCALAPPDATA%\Keycaps` (schedule and settings) and replaces the old `ShutdownTimer` Start with Windows entry with its own, keeping a Task Manager "disabled". If the old app is still running, Keycaps asks you to exit it first, so a shutdown is never scheduled twice.
 - The window applies the Mica Alt backdrop through `DwmSetWindowAttribute` and draws its own title bar.
 
+- **Theme Switch** writes the same two values as Settings → Personalization → Colors (`AppsUseLightTheme`, `SystemUsesLightTheme` under `HKCU\...\Themes\Personalize`) and broadcasts `WM_SETTINGCHANGE` ("ImmersiveColorSet") so open windows repaint. Every 30 seconds, and after waking or unlocking, it asks [`ThemePlanner`](Tools/ThemeSwitch/ThemePlanner.cs) which theme the schedule wants and when that period began, and applies it once per period. That's why sleep and restarts need no special handling, and why a switch made by hand is kept. Sunrise and sunset come from the sunrise equation ([`SunTimes.cs`](Tools/ThemeSwitch/SunTimes.cs)) for a city picked per Windows time zone ([`TimeZoneLocations.cs`](Tools/ThemeSwitch/TimeZoneLocations.cs)). Its settings are in `%LOCALAPPDATA%\Keycaps\themeswitch.json`.
+
 ## Known limitations
 
 - **The PC has to be awake to shut down.** No app can stop you from sleeping the PC: Windows ends power requests when you close the lid, press the power button or choose **Sleep**. In that case the shutdown is skipped, or runs late (within 10 minutes) after the PC wakes.
 - **On battery, keeping the PC awake only goes so far.** On Modern Standby laptops running on battery, Windows ends the power request 5 minutes after the sleep timeout. Plug in for a shutdown that's hours away.
 - **Waking the PC to shut it down isn't supported.** That would need wake timers, which can be turned off in power settings (they are on the development laptop) and aren't a dependable wake source on Modern Standby PCs.
 - **Apps aren't asked to save.** See the warning above.
+- **Theme Switch estimates sunrise and sunset from your time zone**, using one city per zone (New Delhi for India Standard Time, for example). In wide time zones that can be an hour or more off. Use the offsets, or custom times, to correct it.
 - **Tested on Windows 11 only.** On older builds without the Mica API, the window falls back to a solid background (untested).
 
 ## Build from source
@@ -116,7 +126,7 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 dotnet test tests/Keycaps.Tests/Keycaps.Tests.csproj
 ```
 
-Run the app with `--dry-run` to try scheduling, sleep handling and the tray without shutting anything down. In that mode it logs the `shutdown` commands it would run to `%LOCALAPPDATA%\Keycaps-dryrun\dry-run.log`, and keeps its own schedule there:
+Run the app with `--dry-run` to try scheduling, sleep handling, theme switching and the tray without shutting anything down or changing your theme. In that mode it logs the `shutdown` commands and theme changes it would make to `%LOCALAPPDATA%\Keycaps-dryrun\dry-run.log`, and keeps its own schedule there:
 
 ```powershell
 dotnet run -c Release -- --dry-run
@@ -147,6 +157,13 @@ keycaps/
 │  ├─ ShutdownPlanner.cs         what to do after sleep or restart (unit-tested)
 │  ├─ KeepAwake.cs               power request that keeps the PC awake
 │  └─ ShutdownCommand.cs         runs shutdown.exe (or logs it in --dry-run)
+├─ Tools/ThemeSwitch/
+│  ├─ ThemeSwitchPage.xaml(.cs)  schedule UI, checks and switching
+│  ├─ ThemePlanner.cs            which theme the schedule wants now (unit-tested)
+│  ├─ SunTimes.cs                sunrise and sunset, offline (unit-tested)
+│  ├─ TimeZoneLocations.cs       a city for each Windows time zone
+│  ├─ WindowsTheme.cs            reads and sets light/dark mode (or logs it in --dry-run)
+│  └─ ThemeSwitchSettings.cs     its settings (themeswitch.json)
 ├─ tests/                        xUnit tests
 ├─ brand/                        logo kit: SVG masters, .ico, PNGs, guidelines
 │  └─ build/                     scripts that regenerate the kit

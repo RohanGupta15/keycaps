@@ -22,9 +22,7 @@ static class ShutdownCommand
     {
         if (AppPaths.DryRun)
         {
-            Directory.CreateDirectory(AppPaths.DataFolder);
-            File.AppendAllText(Path.Combine(AppPaths.DataFolder, "dry-run.log"),
-                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  shutdown {args}{Environment.NewLine}");
+            AppPaths.LogDryRun($"shutdown {args}");
             return (0, "");
         }
 
